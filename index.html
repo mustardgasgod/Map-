@@ -5,15 +5,19 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="iFruit GPS">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#141a33">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" id="ati" href="">
 <title>iFruit GPS</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 :root{--bg:#141a33;--glass:rgba(20,26,51,.9);--pink:#ff5aa5;--teal:#fff;--sun:#ffb347;--text:#fff;--mut:#9aa3c7;--line:rgba(255,255,255,.14)}
 body.day{--bg:#e6eae7;--glass:rgba(255,255,255,.92);--text:#161b2e;--mut:#6a728f;--teal:#161b2e;--line:rgba(0,0,0,.1)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"SF Pro Text",Helvetica,sans-serif;overflow:hidden}
+html,body{height:100%;width:100%;position:fixed;inset:0;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"SF Pro Text",Helvetica,sans-serif;overflow:hidden}
 #map{position:fixed;inset:0;background:#141a33}body.day #map{background:#e6eae7}
-.leaflet-tile-pane{filter:sepia(1) hue-rotate(185deg) saturate(1.5) brightness(.9)}body.day .leaflet-tile-pane{filter:sepia(.3) hue-rotate(75deg) saturate(.7) brightness(1.02)}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(200deg) saturate(.55) brightness(.8) contrast(.95)}body.day .leaflet-tile-pane{filter:saturate(.35) brightness(1.04) contrast(.92)}
 .leaflet-container{font-family:inherit}
 .top{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:1000}
 .bar{display:flex;align-items:center;gap:10px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:18px;padding:8px 12px;box-shadow:0 6px 24px #0008}
@@ -41,6 +45,8 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke
 .nav .ins{font-size:19px;font-weight:800;line-height:1.2}.nav .meta{color:var(--pink);margin-top:6px;font-weight:700}
 .nav .x{position:absolute;right:10px;top:10px;border:0;background:var(--line);color:var(--text);width:32px;height:32px;border-radius:50%}
 .me{transition:transform .3s}
+.hint{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);z-index:1500;display:none;background:var(--pink);color:#fff;border-radius:16px;padding:12px 40px 12px 14px;font-weight:600;font-size:14px;line-height:1.35;box-shadow:0 8px 24px #0008}
+.hint button{position:absolute;right:8px;top:8px;border:0;background:#fff3;color:#fff;width:26px;height:26px;border-radius:50%}
 .compass{position:fixed;right:14px;top:calc(env(safe-area-inset-top,0px) + 74px);z-index:999;width:30px;height:30px;border-radius:50%;background:#fff;color:#12172b;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0006}
 .dist{position:fixed;left:14px;top:calc(env(safe-area-inset-top,0px) + 74px);z-index:999;display:none;background:var(--glass);color:var(--text);font-weight:800;padding:6px 12px;border-radius:12px;border:1px solid var(--line)}
 body.navon .compass,body.navon .dist{top:calc(env(safe-area-inset-top,0px) + 132px)}
@@ -70,6 +76,7 @@ body.navon .compass,body.navon .dist{top:calc(env(safe-area-inset-top,0px) + 132
   <button id="bLoc"></button><button id="bBus"></button><button id="bSav"></button><button id="bWp"></button>
 </div>
 <div class="compass">N</div><div class="dist" id="dist"></div><button class="tod" id="tod"></button>
+<div class="hint" id="hint">For true full-screen: tap <b>Share</b> (square with arrow) › <b>Add to Home Screen</b>, then open it from your Home Screen.<button id="hx">✕</button></div>
 <div class="toast" id="toast"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -93,11 +100,11 @@ let saved=[];try{saved=JSON.parse(localStorage.getItem('ifruit_saved')||'[]')}ca
 const persist=()=>{try{localStorage.setItem('ifruit_saved',JSON.stringify(saved))}catch(e){}};
 
 const map=L.map('map',{zoomControl:false}).setView([37.9838,23.7275],13);
-const base=L.tileLayer('https://{s}.basemaps.cartocdn.com/{t}/{z}/{x}/{y}{r}.png',{t:'dark_all',maxZoom:19,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+const base=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
 map.on('dragstart',()=>follow=false);
 let day;try{day=localStorage.getItem('ifruit_day')}catch(e){}
 {const h=new Date().getHours();day=day==null?(h>=6&&h<19):day==='1'}
-function theme(){document.body.classList.toggle('day',day);base.options.t=day?'light_all':'dark_all';base.redraw();$('tod').innerHTML=ic(day?'sun':'moon')+(day?' Day':' Night')}
+function theme(){document.body.classList.toggle('day',day);$('tod').innerHTML=ic(day?'sun':'moon')+(day?' Day':' Night')}
 $('tod').onclick=()=>{day=!day;try{localStorage.setItem('ifruit_day',day?'1':'0')}catch(e){}theme()};
 base.on('tileerror',()=>{if(!window._te){window._te=1;toast('Map tiles are blocked. Open this from an https:// page in Safari, not inside a preview.',7000)}});
 
@@ -255,5 +262,13 @@ async function loadBus(){
 }
 
 theme();locate(true);
+// full-screen / app feel
+['gesturestart','gesturechange','gestureend'].forEach(e=>document.addEventListener(e,ev=>ev.preventDefault()));
+document.addEventListener('touchmove',e=>{if(!e.target.closest('.sheet,.results,#map'))e.preventDefault()},{passive:false});
+try{const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,180,180);g.addColorStop(0,'#1b2340');g.addColorStop(1,'#141a33');x.fillStyle=g;x.fillRect(0,0,180,180);x.fillStyle='#ff5aa5';x.beginPath();x.arc(90,90,52,0,7);x.fill();x.fillStyle='#fff';x.beginPath();x.moveTo(90,52);x.lineTo(118,126);x.lineTo(90,108);x.lineTo(62,126);x.closePath();x.fill();$('ati').href=c.toDataURL('image/png')}catch(e){}
+const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+let hid;try{hid=localStorage.getItem('ifruit_hint')}catch(e){}
+if(!standalone&&!hid&&/iPhone|iPad|iPod/.test(navigator.userAgent)){setTimeout(()=>$('hint').style.display='block',2500)}
+$('hx').onclick=()=>{$('hint').style.display='none';try{localStorage.setItem('ifruit_hint','1')}catch(e){}};
 </script>
 </body></html>
